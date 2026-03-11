@@ -160,7 +160,7 @@ def upload_group_avatar(group_id):
         return jsonify({"error": "Invalid type"}), 400
 
     filename = f"group_{group_id}_{uuid.uuid4().hex}.{ext}"
-    save_dir  = current_app.config["UPLOAD_FOLDER"]
+    save_dir  = os.path.join(current_app.config["UPLOAD_FOLDER"])
     os.makedirs(save_dir, exist_ok=True)
     file.save(os.path.join(save_dir, filename))
 
@@ -297,6 +297,23 @@ def get_group_messages(group_id):
 # ════════════════════════════════════════════════════════
 #  SOCKET — ROOMS
 # ════════════════════════════════════════════════════════
+
+@chat.route("/groups/<int:group_id>/call_history", methods=["GET"])
+@login_required
+def get_group_call_history(group_id):
+    """Return persisted completed group call logs from DB."""
+    from ..models.GroupCallLog import GroupCallLog
+    g = _get(group_id)
+    if not g or not g.is_member(current_user.id):
+        return jsonify([]), 403
+    logs = (
+        GroupCallLog.query
+        .filter_by(group_id=group_id, status="completed")
+        .order_by(GroupCallLog.started_at.asc())
+        .all()
+    )
+    return jsonify([log.to_dict() for log in logs])
+
 
 @socketio.on("join_group")
 def handle_join_group(data):

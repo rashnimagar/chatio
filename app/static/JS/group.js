@@ -9,9 +9,7 @@ let replyingTo = null; // { id, sender, content }
 
 //  group profile pic
 function groupAvatarUrl(avatar) {
-  return avatar
-    ? `/static/uploads/profile/${avatar}`
-    : `/static/uploads/profile/default-avatar-url.jpg`;
+  return avatar ? `/static/uploads/profile/${avatar}` : null;
 }
 
 // ════════════════════════════════════════════════════════
@@ -115,9 +113,12 @@ async function selectGroup(groupId) {
     `<div class="loading-state"><div class="spinner"></div></div>`;
 
   try {
-    const [g, msgs] = await Promise.all([
+    const [g, msgs, callLogs] = await Promise.all([
       fetch(`/chat/groups/${groupId}`).then((r) => r.json()),
       fetch(`/chat/groups/${groupId}/messages`).then((r) => r.json()),
+      fetch(`/chat/groups/${groupId}/call_history`).then((r) =>
+        r.ok ? r.json() : [],
+      ),
     ]);
 
     if (g.error) throw new Error(g.error);
@@ -130,7 +131,7 @@ async function selectGroup(groupId) {
     renderGroupHeader(g);
     renderGroupSidebar(g);
     enableGroupInput(g);
-    renderGroupMessages(msgs);
+    renderGroupMessages(msgs, callLogs);
 
     if (typeof mobileView === "function") mobileView("chat");
   } catch (err) {
@@ -166,6 +167,12 @@ function renderGroupHeader(g) {
       </div>
     </div>
     <div class="ms-auto d-flex gap-2">
+      <button class="call-btn audio" onclick="startGroupCall('audio')" title="Group Audio Call">
+        <i class="bi bi-telephone-fill"></i>
+      </button>
+      <button class="call-btn video" onclick="startGroupCall('video')" title="Group Video Call">
+        <i class="bi bi-camera-video-fill"></i>
+      </button>
       ${
         g.is_admin
           ? `
@@ -217,7 +224,7 @@ function renderGroupSidebar(g) {
           : ""
       }
       <hr class="profile-divider">
-      <button class="btn-outline-danger" onclick="leaveGroup()">
+      <button class="btn btn-outline-danger" onclick="leaveGroup()">
         <i class="bi bi-box-arrow-right"></i> Leave Group
       </button>
     </div>`;
@@ -288,11 +295,20 @@ function enableGroupInput(g) {
 // ════════════════════════════════════════════════════════
 //  RENDER MESSAGES
 // ════════════════════════════════════════════════════════
-function renderGroupMessages(msgs) {
+function renderGroupMessages(msgs, callLogs) {
   const box = el("chat-messages");
   box.innerHTML = "";
 
-  if (!msgs.length) {
+  const timeline = [];
+  (msgs || []).forEach((m) =>
+    timeline.push({ _type: "msg", _ts: new Date(m.timestamp), data: m }),
+  );
+  (callLogs || []).forEach((cl) =>
+    timeline.push({ _type: "call", _ts: new Date(cl.started_at), data: cl }),
+  );
+  timeline.sort((a, b) => a._ts - b._ts);
+
+  if (!timeline.length) {
     box.innerHTML = `
       <div class="empty-chat">
         <i class="bi bi-chat"></i>
@@ -302,17 +318,43 @@ function renderGroupMessages(msgs) {
   }
 
   let lastDateStr = null;
-  msgs.forEach((msg) => {
-    const dateStr = new Date(msg.timestamp).toDateString();
+  timeline.forEach(({ _type, _ts, data }) => {
+    const dateStr = _ts.toDateString();
     if (dateStr !== lastDateStr) {
       const sep = document.createElement("div");
       sep.className = "date-sep";
-      sep.textContent = formatDateSep(msg.timestamp);
+      sep.textContent = formatDateSep(_ts.toISOString());
       box.appendChild(sep);
       lastDateStr = dateStr;
     }
-    appendGroupMessage(msg);
+    if (_type === "msg") appendGroupMessage(data);
+    else appendGroupCallBubble(data);
   });
+  box.scrollTop = box.scrollHeight;
+}
+
+function appendGroupCallBubble(cl) {
+  const box = el("chat-messages");
+  const isVideo = cl.call_type === "video";
+  const missed = cl.status === "missed";
+
+  const row = document.createElement("div");
+  row.className = "group-call-bubble-row";
+
+  const bubble = document.createElement("div");
+  bubble.className = `call-bubble call-bubble--${missed ? "missed" : "completed"} call-bubble--theirs`;
+  bubble.innerHTML = `
+    <div class="call-bubble-icon">
+      <i class="bi ${isVideo ? "bi-camera-video-fill" : "bi-telephone-fill"}"></i>
+    </div>
+    <div class="call-bubble-body">
+      <span class="call-bubble-label">${escHtml(cl.initiator || "Group")} started a ${isVideo ? "Video" : "Audio"} Call</span>
+      <span class="call-bubble-dur">${cl.duration ? formatDuration(cl.duration) : "—"}</span>
+    </div>
+    <span class="call-bubble-time">${formatTime(cl.started_at)}</span>`;
+  row.appendChild(bubble);
+  box.appendChild(row);
+  box.scrollTop = box.scrollHeight;
 }
 
 // ════════════════════════════════════════════════════════
@@ -520,6 +562,13 @@ window.sendFile = async function (file) {
 // ════════════════════════════════════════════════════════
 //  SOCKET — GROUP EVENTS
 // ════════════════════════════════════════════════════════
+
+// ── Live group call history bubble ────────────────────
+socket.on("group_call_history", (data) => {
+  if (data.group_id !== currentGroupId) return;
+  appendGroupCallBubble(data);
+});
+
 socket.on("added_to_group", (g) => {
   // If groups tab is active, refresh the list
   if (el("groups-panel")?.style.display !== "none") {

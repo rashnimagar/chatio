@@ -37,7 +37,14 @@ const ICE_CONFIG = {
 // ── Load dependencies in order ─────────────────────────
 (function loadScripts() {
   const base = document.currentScript.src.replace(/dashboard\.js.*$/, "");
-  const files = ["utils.js", "webrtc.js", "calls.js", "chat.js", "group.js"];
+  const files = [
+    "utils.js",
+    "webrtc.js",
+    "calls.js",
+    "chat.js",
+    "group.js",
+    "group_calls.js",
+  ];
 
   files.reduce((chain, file) => {
     return chain.then(

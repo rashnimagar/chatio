@@ -8,6 +8,7 @@ from . import chat
 import os, uuid
 from datetime import datetime
 from ..models.Call import CallLog
+from ..models.GroupCallLog import GroupCallLog
 from .services import (
     check_current_user,
     dm_room,
@@ -189,6 +190,122 @@ def handle_end(data):
         "duration":    duration_sec,
         "call_type":   data.get("call_type", "audio"),
     }, room=f"user_{data.get('receiver_id')}")
+
+# In-memory group call tracking
+_active_group_calls = {}
+
+@socketio.on("group_call_start")
+def handle_group_call_start(data):
+    check_current_user()
+    group_id  = data.get("group_id")
+    call_type = data.get("call_type", "audio")
+
+    from ..models.GroupChat import GroupChat
+    from ..models.GroupMembers import group_members
+    from sqlalchemy import select as sa_select
+
+    group = GroupChat.query.filter_by(id=group_id, is_deleted=False).first()
+    if not group:
+        return
+
+    rows = db.session.execute(
+        sa_select(group_members.c.user_id).where(group_members.c.group_id == group_id)
+    ).fetchall()
+    member_ids = [r[0] for r in rows]
+
+    # Persist to DB so history survives restarts
+    call_log = GroupCallLog(
+        group_id     = group_id,
+        initiator_id = current_user.id,
+        call_type    = call_type,
+        status       = "active",
+        started_at   = datetime.utcnow(),
+    )
+    db.session.add(call_log)
+    db.session.commit()
+
+    _active_group_calls[group_id] = {
+        "log_id":       call_log.id,
+        "started_at":   call_log.started_at,
+        "call_type":    call_type,
+        "initiator":    current_user.username,
+        "initiator_id": current_user.id,
+    }
+
+    for uid in member_ids:
+        if uid != current_user.id:
+            emit("incoming_group_call", {
+                "group_id":      group_id,
+                "group_name":    group.name,
+                "group_avatar":  group.avatar_url or None,
+                "from_user_id":  current_user.id,
+                "from_username": current_user.username,
+                "from_avatar":   current_user.avatar_url or "default-avatar.jpg",
+                "call_type":     call_type,
+                "member_count":  len(member_ids),
+            }, room=f"user_{uid}")
+
+
+@socketio.on("group_call_joined")
+def handle_group_call_joined(data):
+    check_current_user()
+    group_id     = data.get("group_id")
+    existing_ids = data.get("existing_ids", [])
+    for uid in existing_ids:
+        emit("group_peer_joined", {
+            "new_user_id":  current_user.id,
+            "new_username": current_user.username,
+            "new_avatar":   current_user.avatar_url or "default-avatar.jpg",
+            "group_id":     group_id,
+        }, room=f"user_{uid}")
+
+
+@socketio.on("group_call_left")
+def handle_group_call_left(data):
+    check_current_user()
+    group_id   = data.get("group_id")
+    notify_ids = data.get("notify_ids", [])
+
+    for uid in notify_ids:
+        emit("group_peer_left", {
+            "user_id":  current_user.id,
+            "group_id": group_id,
+        }, room=f"user_{uid}")
+
+    if not notify_ids and group_id in _active_group_calls:
+        call_info = _active_group_calls.pop(group_id)
+        duration  = int((datetime.utcnow() - call_info["started_at"]).total_seconds())
+
+        # Finalize the DB record
+        log_id = call_info.get("log_id")
+        if log_id:
+            log = GroupCallLog.query.get(log_id)
+            if log:
+                log.status   = "completed"
+                log.duration = duration
+                log.ended_at = datetime.utcnow()
+                db.session.commit()
+
+        # Emit to group room — frontend deduplicates by log_id
+        from .group_routes import group_room
+        emit("group_call_history", {
+            "log_id":     log_id,
+            "group_id":   group_id,
+            "call_type":  call_info["call_type"],
+            "initiator":  call_info["initiator"],
+            "duration":   duration,
+            "status":     "completed",
+            "started_at": call_info["started_at"].isoformat(),
+        }, room=group_room(group_id))
+
+
+@socketio.on("group_call_declined")
+def handle_group_call_declined(data):
+    check_current_user()
+    emit("group_call_decline_ack", {
+        "by_username": current_user.username,
+    }, room=f"user_{data.get('caller_id')}")
+
 
 #WebRTC signaling - just forwarding between peers
 @socketio.on("webrtc_offer")

@@ -180,7 +180,7 @@ async function selectFriend(item) {
       </div>`;
   }
 
-  // Right sidebar — rebuild entirely so switching from a group never leaves stale markup
+  // Right sidebar — rebuild so switching from group never leaves stale markup
   el("profile-empty").style.display = "none";
   const profileContent = el("profile-content");
   profileContent.style.display = "flex";
@@ -190,9 +190,7 @@ async function selectFriend(item) {
     </button>
     <div class="profile-header">
       <div class="profile-avatar-wrap">
-        <img id="profile-avatar"
-             src="${escHtml(friendAvatar)}"
-             alt="${escHtml(friendName)}"
+        <img id="profile-avatar" src="${escHtml(friendAvatar)}" alt="${escHtml(friendName)}"
              onerror="this.src='/static/uploads/profile/default-avatar.jpg'" />
         <span id="profile-pip" class="pip" style="background:${pipColor}"></span>
       </div>
@@ -271,23 +269,15 @@ function appendCallBubble({
   const mod = missed ? "missed" : "completed";
 
   let iconClass;
-  let label;
+  if (missed)
+    iconClass = isOut ? "bi-telephone-x-fill" : "bi-telephone-missed-fill";
+  else if (isVideo) iconClass = "bi-camera-video-fill";
+  else iconClass = "bi-telephone-fill";
 
-  if (missed) {
-    if (isOut) {
-      iconClass = "bi-telephone-outbound-fill";
-      label = "No Answer";
-    } else {
-      iconClass = "bi-telephone-inbound-fill";
-      label = "Missed Call";
-    }
-  } else if (declined) {
-    iconClass = "bi-telephone-x-fill";
-    label = "Declined Call";
-  } else {
-    iconClass = isVideo ? "bi-camera-video-fill" : "bi-telephone-fill";
-    label = (isVideo ? "Video" : "Audio") + " Call";
-  }
+  let label;
+  if (missed && !isOut) label = "Missed Call";
+  else if (missed && isOut) label = "No Answer";
+  else label = (isVideo ? "Video" : "Audio") + " Call";
 
   const sub =
     !missed && duration
@@ -529,3 +519,206 @@ function showUploadError(msg) {
   document.body.appendChild(toast);
   setTimeout(() => toast.remove(), 3500);
 }
+
+// ═══════════════════════════════════════════════════════
+//  GROUP CALL HISTORY — merged timeline, dedup, persist
+// ═══════════════════════════════════════════════════════
+
+// Tracks log_ids already rendered this session to prevent duplicates.
+// Cleared each time a new group is opened via loadGroupChatTimeline().
+const _renderedGroupCallLogIds = new Set();
+
+/**
+ * Render one group-call system pill in the chat.
+ * Safe to call multiple times with the same log_id — deduped by Set.
+ */
+function appendGroupCallSystem(log) {
+  const { log_id, call_type, initiator, duration, started_at } = log;
+
+  // Dedup: same event can arrive from socket AND from HTTP history load
+  if (log_id != null) {
+    if (_renderedGroupCallLogIds.has(log_id)) return;
+    _renderedGroupCallLogIds.add(log_id);
+  }
+
+  const box = el("chat-messages");
+  if (!box) return;
+
+  const isVideo = call_type === "video";
+  const icon = isVideo ? "bi-camera-video-fill" : "bi-telephone-fill";
+  const typeLabel = isVideo ? "Video" : "Audio";
+
+  let durationStr = "";
+  if (duration && duration > 0) {
+    const m = Math.floor(duration / 60);
+    const s = String(duration % 60).padStart(2, "0");
+    durationStr = ` · ${m}:${s}`;
+  }
+
+  const timeStr = started_at ? formatTime(started_at) : "";
+
+  const pill = document.createElement("div");
+  pill.className = "group-call-system-msg";
+  pill.innerHTML = `
+    <i class="bi ${icon}"></i>
+    <span><strong>${escHtml(initiator)}</strong> started a ${typeLabel} Call${durationStr}</span>
+    <span class="gcm-time">${timeStr}</span>`;
+
+  box.appendChild(pill);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ── Live socket event (fires when the last person leaves) ─
+// Rendered for every member in the group room — dedup Set prevents double bubble.
+socket.on("group_call_history", (data) => {
+  // Only show if this group chat is currently open
+  if (typeof currentGroupId === "undefined" || !currentGroupId) return;
+  if (data.group_id !== currentGroupId) return;
+  appendGroupCallSystem(data);
+});
+
+/**
+ * Called by dashboard.js when a group chat is opened.
+ * Fetches messages + call history together and renders a merged
+ * chronological timeline — so call pills appear in the right position,
+ * not dumped at the top or bottom.
+ *
+ * Usage in dashboard.js openGroup():
+ *   await loadGroupChatTimeline(groupId);
+ */
+async function loadGroupChatTimeline(groupId) {
+  // Clear dedup set for the new group
+  _renderedGroupCallLogIds.clear();
+
+  const box = el("chat-messages");
+  if (!box) return;
+  box.innerHTML = `<div class="loading-state"><div class="spinner"></div></div>`;
+
+  try {
+    const [msgs, callLogs] = await Promise.all([
+      fetch(`/chat/groups/${groupId}/messages`).then((r) =>
+        r.ok ? r.json() : [],
+      ),
+      fetch(`/chat/groups/${groupId}/call_history`).then((r) =>
+        r.ok ? r.json() : [],
+      ),
+    ]);
+
+    // Build unified timeline sorted chronologically
+    const timeline = [];
+    (msgs || []).forEach((m) =>
+      timeline.push({ _type: "msg", _ts: new Date(m.timestamp), data: m }),
+    );
+    (callLogs || []).forEach((cl) =>
+      timeline.push({ _type: "call", _ts: new Date(cl.started_at), data: cl }),
+    );
+    timeline.sort((a, b) => a._ts - b._ts);
+
+    box.innerHTML = "";
+
+    if (!timeline.length) {
+      box.innerHTML = `
+        <div class="empty-chat">
+          <i class="bi bi-chat"></i>
+          <p>No messages yet. Say hi! 👋</p>
+        </div>`;
+      return;
+    }
+
+    let lastDateStr = null;
+    timeline.forEach(({ _type, _ts, data }) => {
+      const dateStr = _ts.toDateString();
+      if (dateStr !== lastDateStr) {
+        const sep = document.createElement("div");
+        sep.className = "date-sep";
+        sep.textContent = formatDateSep(_ts.toISOString());
+        box.appendChild(sep);
+        lastDateStr = dateStr;
+      }
+      if (_type === "msg") {
+        appendGroupMessage(data);
+      } else {
+        // Mark as rendered in the Set before calling appendGroupCallSystem
+        // so the dedup guard doesn't block it (first render is intentional)
+        appendGroupCallSystem(data);
+      }
+    });
+
+    box.scrollTop = box.scrollHeight;
+  } catch (err) {
+    console.error("loadGroupChatTimeline error:", err);
+    box.innerHTML = `
+      <div class="empty-chat">
+        <i class="bi bi-exclamation-circle" style="color:var(--danger);opacity:0.6;"></i>
+        <p>Failed to load messages. Please try again.</p>
+      </div>`;
+  }
+}
+
+/**
+ * Render a single group message bubble.
+ * Mirrors appendMessage() but uses sender_name from the msg dict
+ * (group messages include the sender's username, not just id).
+ */
+function appendGroupMessage(msg) {
+  const box = el("chat-messages");
+  if (!box) return;
+  const isMine = msg.sender_id === currentUserId;
+
+  const row = document.createElement("div");
+  row.className = `msg-row ${isMine ? "mine" : "theirs"}`;
+
+  const ts = document.createElement("span");
+  ts.className = "msg-time";
+  ts.textContent = formatTime(msg.timestamp);
+
+  const bubble = document.createElement("div");
+
+  if (msg.file_url) {
+    bubble.className = "msg-bubble msg-bubble--media";
+    if (msg.file_type && msg.file_type.startsWith("image/")) {
+      bubble.innerHTML = `
+        <a href="${msg.file_url}" target="_blank" rel="noopener">
+          <img src="${msg.file_url}" class="chat-media-img" alt="Image" loading="lazy" />
+        </a>`;
+    } else if (msg.file_type && msg.file_type.startsWith("video/")) {
+      bubble.innerHTML = `
+        <video controls class="chat-media-video" preload="metadata">
+          <source src="${msg.file_url}" type="${msg.file_type}">
+        </video>`;
+    } else {
+      bubble.appendChild(fileFallback(msg.file_name || "File", msg.file_url));
+    }
+  } else {
+    bubble.className = "msg-bubble";
+    // Show sender name above bubble for group messages from others
+    if (!isMine && msg.sender_name) {
+      const name = document.createElement("div");
+      name.className = "group-msg-sender";
+      name.textContent = msg.sender_name;
+      row.appendChild(name);
+    }
+    bubble.textContent = msg.content;
+  }
+
+  row.appendChild(isMine ? ts : bubble);
+  row.appendChild(isMine ? bubble : ts);
+  box.appendChild(row);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ── Live new group message ─────────────────────────────
+socket.on("new_group_message", (msg) => {
+  if (typeof currentGroupId === "undefined" || !currentGroupId) return;
+  if (msg.group_id !== currentGroupId) return;
+
+  const emptyEl = document.querySelector("#chat-messages .empty-chat");
+  if (emptyEl) emptyEl.remove();
+
+  appendGroupMessage(msg);
+});
+
+// Expose so dashboard.js can call them
+window.loadGroupChatTimeline = loadGroupChatTimeline;
+window.appendGroupCallSystem = appendGroupCallSystem;
+window.appendGroupMessage = appendGroupMessage;

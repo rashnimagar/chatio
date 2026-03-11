@@ -90,7 +90,7 @@
               width="40"
               height="40"
               alt="{{ friend.username }}"
-              onerror="this.src = '/static/uploads/default-avatar.jpg'"
+              onerror="this.src = '/static/uploads/profile/default-avatar.jpg'"
             />
             <span
               class="pip {{ 'pip-on' if friend.is_online else 'pip-off' }}"
@@ -361,6 +361,34 @@
 </div>
 
 <!-- ═══════════════════════════════════════════════════════
+     INCOMING GROUP CALL BANNER
+════════════════════════════════════════════════════════ -->
+<div id="incoming-group-call-banner" style="display: none">
+  <img
+    id="group-banner-avatar"
+    src=""
+    width="44"
+    height="44"
+    alt="Group"
+    onerror="this.src = '/static/uploads/profile/default-avatar.jpg'"
+  />
+  <div class="banner-info">
+    <div class="banner-name" id="group-banner-name"></div>
+    <div class="banner-sub" id="group-banner-sub">Incoming Group Call</div>
+  </div>
+  <button
+    class="call-action reject"
+    onclick="declineGroupCall()"
+    title="Decline"
+  >
+    <i class="bi bi-telephone-x-fill"></i>
+  </button>
+  <button class="call-action accept" onclick="joinGroupCall()" title="Join">
+    <i class="bi bi-telephone-fill"></i>
+  </button>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
      ACTIVE CALL MODAL
 ════════════════════════════════════════════════════════ -->
 <div
@@ -373,8 +401,23 @@
   <div class="modal-dialog modal-dialog-centered modal-lg">
     <div class="modal-content border-0">
       <div class="modal-body p-0 position-relative" style="height: 520px">
-        <video id="remoteVideo" autoplay playsinline></video>
-        <video id="localVideo" autoplay playsinline muted></video>
+        <!-- 1-to-1 view -->
+        <div
+          id="call-1to1-view"
+          style="width: 100%; height: 100%; position: relative"
+        >
+          <video id="remoteVideo" autoplay playsinline></video>
+          <video id="localVideo" autoplay playsinline muted></video>
+        </div>
+
+        <!-- Group call view -->
+        <div
+          id="call-group-view"
+          style="display: none; width: 100%; height: 100%; position: relative"
+        >
+          <div id="group-video-grid" data-count="0"></div>
+          <video id="localVideoGroup" autoplay playsinline muted></video>
+        </div>
 
         <div class="call-info-overlay">
           <div class="call-name" id="call-with-name"></div>
@@ -532,7 +575,7 @@
                 object-fit: cover;
                 border: 2px solid var(--accent);
               "
-              onerror="this.src = '/static/profile/default-avatar-url.png'"
+              onerror="this.src = '/static/uploads/profile/default-avatar.jpg'"
             />
             <div
               id="create-group-avatar-placeholder"
