@@ -1,0 +1,44 @@
+/* Hero Section */
+.hero-title {
+  color: #0d6efd;
+}
+.hero-subtitle {
+  color: #6c757d;
+}
+
+/* Feature Cards */
+.feature-card {
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
+  background-color: #ffffff;
+}
+.feature-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}
+
+/* Online Users */
+.online-users li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+.status-dot {
+  font-size: 1rem;
+  line-height: 0;
+  transition: opacity 0.3s ease;
+}
+
+/* Chat Preview */
+.chat-preview .chat-messages {
+  background-color: #f8f9fa; /* light gray chat background */
+  border: 1px solid #dee2e6;
+}
+
+/* CTA Section */
+.cta {
+  background-color: #ffffff;
+  box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.05);
+}

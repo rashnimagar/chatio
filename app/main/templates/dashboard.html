@@ -1,0 +1,702 @@
+{% extends "layout.html" %} {% block body_class %}lumi-dashboard-page{% endblock
+%} {% block extra_css %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='dashboard.css') }}"
+/>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+  rel="stylesheet"
+/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.6.1/socket.io.min.js"></script>
+
+{% endblock %} {% block title %}Dashboard — Lumi{% endblock %} {% block main %}
+<div class="dashboard" id="app-data" data-user-id="{{ current_user.id }}">
+  <!-- ═══════════════════════════════════════════════════
+       LEFT SIDEBAR
+  ════════════════════════════════════════════════════ -->
+  <aside class="sidebar-left">
+    <!-- Brand -->
+    <div class="sidebar-brand">
+      <a href="#" class="brand-logo">Lu<span>mi</span></a>
+      <a
+        href="{{ url_for('friends.explore_friends') }}"
+        class="btn-icon"
+        title="Friend Requests"
+      >
+        <i class="bi bi-person-add"></i>
+        {% set pending_count =
+        current_user.received_requests.filter_by(status='pending').count() %} {%
+        if pending_count > 0 %}
+        <span class="badge-dot"></span>
+        {% endif %}
+      </a>
+    </div>
+
+    <!-- Tabs: DMs / Groups -->
+    <div class="sidebar-tabs">
+      <button
+        class="sidebar-tab-btn active"
+        data-tab="dm"
+        onclick="switchTab('dm')"
+      >
+        <i class="bi bi-chat-fill"></i> DMs
+      </button>
+      <button
+        class="sidebar-tab-btn"
+        data-tab="group"
+        onclick="switchTab('group')"
+      >
+        <i class="bi bi-people-fill"></i> Groups
+      </button>
+    </div>
+
+    <!-- DM Panel (friends list) -->
+    <div
+      id="friends-panel"
+      style="display: flex; flex-direction: column; flex: 1; overflow: hidden"
+    >
+      <!-- Search -->
+      <div class="sidebar-search">
+        <div class="search-wrap">
+          <i class="bi bi-search"></i>
+          <input
+            type="text"
+            id="friend-search"
+            placeholder="Search friends…"
+            autocomplete="off"
+            oninput="filterFriends(this.value)"
+          />
+        </div>
+      </div>
+
+      <!-- Friends -->
+      <div id="friends-list">
+        {% set friends = current_user.get_friends() %} {% if friends %} {% for
+        friend in friends %}
+        <div
+          class="friend-item"
+          data-id="{{ friend.id }}"
+          data-name="{{ friend.username }}"
+          data-online="{{ 'true' if friend.is_online else 'false' }}"
+          data-bio="{{ friend.bio or 'No bio yet.' }}"
+          data-avatar="{{ url_for('static', filename='uploads/profile/' + (friend.avatar_url or 'default-avatar.jpg')) }}"
+        >
+          <div class="avatar-wrap">
+            <img
+              src="{{ url_for('static', filename='uploads/profile/' + (friend.avatar_url or 'default-avatar.jpg')) }}"
+              width="40"
+              height="40"
+              alt="{{ friend.username }}"
+              onerror="this.src = '/static/uploads/default-avatar.jpg'"
+            />
+            <span
+              class="pip {{ 'pip-on' if friend.is_online else 'pip-off' }}"
+            ></span>
+          </div>
+          <div class="friend-meta">
+            <div class="friend-name">{{ friend.username }}</div>
+            <small
+              class="{{ 'status-online' if friend.is_online else 'status-offline' }}"
+            >
+              {{ 'Online' if friend.is_online else 'Offline' }}
+            </small>
+          </div>
+        </div>
+        {% endfor %} {% else %}
+        <div class="friends-empty">
+          <i class="bi bi-people"></i>
+          <p>No friends yet.<br />Explore to find people.</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    <!-- /friends-panel -->
+
+    <!-- Groups Panel -->
+    <div
+      id="groups-panel"
+      style="display: none; flex-direction: column; flex: 1; overflow: hidden"
+    >
+      <div
+        id="groups-list"
+        style="flex: 1; overflow-y: auto; padding: 8px 0"
+      ></div>
+      <div
+        style="
+          padding: 10px 14px;
+          border-top: 1px solid var(--border);
+          flex-shrink: 0;
+        "
+      >
+        <button
+          class="btn-outline-accent"
+          style="width: 100%"
+          onclick="openCreateGroup()"
+        >
+          <i class="bi bi-plus-lg"></i> New Group
+        </button>
+      </div>
+    </div>
+    <!-- /groups-panel -->
+
+    <!-- User Panel -->
+    <div class="user-panel">
+      <a
+        href="{{ url_for('auth.profile', user_id=current_user.id) }}"
+        class="user-panel-link"
+      >
+        <div class="avatar-wrap">
+          <img
+            src="{{ url_for('static', filename='uploads/profile/' + (current_user.avatar_url or 'default-avatar.jpg')) }}"
+            width="34"
+            height="34"
+            alt="{{ current_user.username }}"
+            onerror="this.src = '/static/uploads/profile/default-avatar.jpg'"
+          />
+          <span class="pip pip-on" style="width: 9px; height: 9px"></span>
+        </div>
+        <div style="min-width: 0">
+          <div class="user-panel-name">{{ current_user.username }}</div>
+          <div class="user-panel-status">Online</div>
+        </div>
+      </a>
+
+      <div class="dropdown flex-shrink-0">
+        <button
+          class="btn-icon"
+          data-bs-toggle="dropdown"
+          title="Options"
+          style="border-color: transparent"
+        >
+          <i class="bi bi-three-dots-vertical"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li>
+            <a
+              class="dropdown-item"
+              href="{{ url_for('auth.profile', user_id=current_user.id) }}"
+            >
+              <i class="bi bi-person text-primary"></i> View Profile
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item" href="{{ url_for('auth.edit_profile') }}">
+              <i class="bi bi-pencil"></i> Edit Profile
+            </a>
+          </li>
+          <li>
+            <a
+              class="dropdown-item"
+              href="{{ url_for('auth.change_password') }}"
+            >
+              <i class="bi bi-shield-lock"></i> Change Password
+            </a>
+          </li>
+          <li><hr class="dropdown-divider" /></li>
+          <li>
+            <a
+              class="dropdown-item text-danger"
+              href="{{ url_for('auth.logout') }}"
+            >
+              <i class="bi bi-box-arrow-right"></i> Log Out
+            </a>
+          </li>
+          <li>
+            <button
+              class="dropdown-item text-danger"
+              data-bs-toggle="modal"
+              data-bs-target="#deleteModal"
+            >
+              <i class="bi bi-trash3"></i> Delete Account
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+  <!-- /left sidebar -->
+
+  <!-- ═══════════════════════════════════════════════════
+       CENTER — CHAT
+  ════════════════════════════════════════════════════ -->
+  <main class="chat-center">
+    <!-- Topbar -->
+    <div class="chat-topbar" id="chat-header">
+      <div class="topbar-placeholder">
+        <i class="bi bi-chat-dots"></i>
+        Select a friend to start chatting
+      </div>
+    </div>
+
+    <!-- Messages -->
+    <div id="chat-messages">
+      <div class="empty-chat" id="empty-chat">
+        <i class="bi bi-chat-dots"></i>
+        <div>
+          <strong>No conversation open</strong>
+          Select a friend from the left to begin.
+        </div>
+      </div>
+    </div>
+
+    <!-- Input bar -->
+    <div class="chat-input-bar">
+      <div class="input-wrap">
+        <!-- Plus icon for file upload -->
+        <label
+          for="fileInput"
+          class="upload-btn disabled"
+          title="Upload photo/video/file"
+        >
+          <i class="bi bi-plus-lg"></i>
+        </label>
+        <input
+          type="file"
+          id="fileInput"
+          accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"
+          style="display: none"
+          onchange="sendFile()"
+          disabled
+        />
+
+        <!-- Message input -->
+        <input
+          type="text"
+          id="message-input"
+          placeholder="Select a friend to start chatting…"
+          disabled
+          autocomplete="off"
+          onkeydown="
+            if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault();
+              sendMessage();
+            }
+          "
+        />
+      </div>
+      <button
+        class="send-btn"
+        id="send-btn"
+        disabled
+        onclick="sendMessage()"
+        title="Send"
+      >
+        <i class="bi bi-send-fill"></i>
+      </button>
+    </div>
+  </main>
+  <!-- /center -->
+
+  <!-- ═══════════════════════════════════════════════════
+       RIGHT SIDEBAR — FRIEND PROFILE
+  ════════════════════════════════════════════════════ -->
+  <aside class="sidebar-right">
+    <div id="profile-empty">
+      <i class="bi bi-person-circle"></i>
+      <p>Select a friend to see their profile</p>
+    </div>
+
+    <div id="profile-content">
+      <button
+        class="mobile-profile-back"
+        onclick="mobileView('chat')"
+        title="Back"
+      >
+        <i class="bi bi-arrow-left"></i>
+      </button>
+      <div class="profile-header">
+        <div class="profile-avatar-wrap">
+          <img
+            id="profile-avatar"
+            src=""
+            alt="Friend"
+            onerror="this.src = '/static/uploads/profile/default-avatar.jpg'"
+          />
+          <span id="profile-pip" class="pip"></span>
+        </div>
+        <div class="profile-name" id="profile-name"></div>
+        <small id="profile-status" style="font-size: 0.75rem"></small>
+      </div>
+
+      <div class="profile-body">
+        <p class="section-label">About</p>
+        <p class="profile-bio-text" id="profile-bio"></p>
+        <hr class="profile-divider" />
+        <p class="section-label">Actions</p>
+        <a id="profile-view-link" href="#" class="btn-outline-accent">
+          <i class="bi bi-person"></i> View Full Profile
+        </a>
+      </div>
+    </div>
+  </aside>
+  <!-- /right sidebar -->
+</div>
+<!-- /dashboard -->
+
+<!-- ═══════════════════════════════════════════════════════
+     INCOMING CALL BANNER (replaces modal)
+════════════════════════════════════════════════════════ -->
+<div id="incoming-call-banner">
+  <img
+    id="banner-avatar"
+    src=""
+    width="44"
+    height="44"
+    alt="Caller"
+    onerror="this.src = '/static/uploads/profile/default-avatar.jpg'"
+  />
+  <div class="banner-info">
+    <div class="banner-name" id="banner-caller-name"></div>
+    <div class="banner-sub" id="banner-call-type">Incoming Audio Call</div>
+  </div>
+  <button class="call-action reject" onclick="rejectCall()" title="Decline">
+    <i class="bi bi-telephone-x-fill"></i>
+  </button>
+  <button class="call-action accept" onclick="acceptCall()" title="Accept">
+    <i class="bi bi-telephone-fill"></i>
+  </button>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     ACTIVE CALL MODAL
+════════════════════════════════════════════════════════ -->
+<div
+  class="modal fade"
+  id="callModal"
+  tabindex="-1"
+  data-bs-backdrop="static"
+  data-bs-keyboard="false"
+>
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content border-0">
+      <div class="modal-body p-0 position-relative" style="height: 520px">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <video id="localVideo" autoplay playsinline muted></video>
+
+        <div class="call-info-overlay">
+          <div class="call-name" id="call-with-name"></div>
+          <div class="call-timer" id="call-timer">Connecting…</div>
+        </div>
+
+        <div class="call-controls">
+          <button
+            class="ctrl-btn"
+            id="muteBtn"
+            onclick="toggleMute()"
+            title="Toggle Mute"
+          >
+            <i class="bi bi-mic-fill"></i>
+          </button>
+          <button class="ctrl-btn end" onclick="endCall()" title="End Call">
+            <i class="bi bi-telephone-x-fill"></i>
+          </button>
+          <button
+            class="ctrl-btn"
+            id="cameraBtn"
+            onclick="toggleCamera()"
+            title="Toggle Camera"
+          >
+            <i class="bi bi-camera-video-fill"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     DELETE ACCOUNT MODAL
+════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5
+          class="modal-title fw-bold"
+          style="color: var(--danger); font-size: 0.95rem"
+        >
+          <i class="bi bi-exclamation-triangle me-2"></i>Delete Account
+        </h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body" style="font-size: 0.84rem">
+        <p class="text-muted" style="line-height: 1.7">
+          This permanently deletes your account and all associated data.
+          <strong style="color: var(--danger)"
+            >This action cannot be undone.</strong
+          >
+        </p>
+        <form
+          action="{{ url_for('auth.delete_account') }}"
+          method="POST"
+          id="deleteForm"
+        >
+          <div class="mb-3">
+            <label
+              class="form-label fw-semibold"
+              style="font-size: 0.78rem; color: var(--text-secondary)"
+            >
+              Confirm your password
+            </label>
+            <input
+              type="password"
+              name="password"
+              class="form-control"
+              required
+            />
+          </div>
+          <div>
+            <label
+              class="form-label fw-semibold"
+              style="font-size: 0.78rem; color: var(--text-secondary)"
+            >
+              Type <strong style="color: var(--danger)">DELETE</strong> to
+              confirm
+            </label>
+            <input
+              type="text"
+              id="deleteConfirmText"
+              class="form-control"
+              placeholder="DELETE"
+              autocomplete="off"
+              oninput="
+                document.getElementById('deleteSubmitBtn').disabled =
+                  this.value !== 'DELETE'
+              "
+            />
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-ghost" data-bs-dismiss="modal">
+          Cancel
+        </button>
+        <button
+          type="submit"
+          form="deleteForm"
+          class="btn-danger-solid"
+          id="deleteSubmitBtn"
+          disabled
+        >
+          <i class="bi bi-trash3"></i> Delete My Account
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     CREATE GROUP MODAL
+════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="createGroupModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" style="font-size: 0.95rem">
+          <i class="bi bi-people-fill me-2" style="color: var(--accent)"></i>New
+          Group
+        </h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body" style="font-size: 0.84rem">
+        <!-- Avatar -->
+        <div
+          style="
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 16px;
+          "
+        >
+          <label for="create-group-avatar-input" style="cursor: pointer">
+            <img
+              id="create-group-avatar-preview"
+              src="${src}"
+              alt="group profile picture"
+              style="
+                display: none;
+                width: 60px;
+                height: 60px;
+                border-radius: 50%;
+                object-fit: cover;
+                border: 2px solid var(--accent);
+              "
+              onerror="this.src = '/static/profile/default-avatar-url.png'"
+            />
+            <div
+              id="create-group-avatar-placeholder"
+              class="group-avatar-upload-placeholder"
+            >
+              <i class="bi bi-camera-fill"></i>
+            </div>
+          </label>
+          <input
+            type="file"
+            id="create-group-avatar-input"
+            accept="image/*"
+            style="display: none"
+          />
+          <div style="flex: 1">
+            <input
+              type="text"
+              id="create-group-name"
+              class="form-control form-control-sm"
+              placeholder="Group name *"
+              maxlength="100"
+            />
+          </div>
+        </div>
+        <textarea
+          id="create-group-desc"
+          class="form-control form-control-sm mb-3"
+          placeholder="Description (optional)"
+          rows="2"
+          maxlength="255"
+        ></textarea>
+        <p class="section-label mb-2">Add Friends</p>
+        <div id="create-group-members" class="group-member-picker"></div>
+        <p
+          id="create-group-error"
+          class="text-danger mt-2"
+          style="font-size: 0.78rem"
+        ></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-ghost" data-bs-dismiss="modal">
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn-accent-solid"
+          onclick="submitCreateGroup()"
+        >
+          <i class="bi bi-check-lg"></i> Create Group
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     GROUP ADMIN MODAL
+════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="groupAdminModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" style="font-size: 0.95rem">
+          <i class="bi bi-gear-fill me-2" style="color: var(--accent)"></i>Group
+          Settings
+        </h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body" style="font-size: 0.84rem">
+        <!-- Avatar -->
+        <div
+          style="
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 16px;
+          "
+        >
+          <label for="admin-group-avatar-input" style="cursor: pointer">
+            <img
+              id="admin-group-avatar-preview"
+              src=""
+              alt=""
+              style="
+                display: none;
+                width: 60px;
+                height: 60px;
+                border-radius: 50%;
+                object-fit: cover;
+                border: 2px solid var(--accent);
+              "
+            />
+            <div class="group-avatar-upload-placeholder">
+              <i class="bi bi-camera-fill"></i>
+            </div>
+          </label>
+          <input
+            type="file"
+            id="admin-group-avatar-input"
+            accept="image/*"
+            style="display: none"
+          />
+          <div style="flex: 1">
+            <input
+              type="text"
+              id="admin-group-name"
+              class="form-control form-control-sm mb-2"
+              placeholder="Group name"
+              maxlength="100"
+            />
+            <textarea
+              id="admin-group-desc"
+              class="form-control form-control-sm"
+              placeholder="Description"
+              rows="2"
+              maxlength="255"
+            ></textarea>
+          </div>
+        </div>
+        <p class="section-label mb-2">Add Members</p>
+        <div id="admin-add-members" class="group-member-picker mb-3"></div>
+        <p
+          id="admin-group-error"
+          class="text-danger"
+          style="font-size: 0.78rem"
+        ></p>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between">
+        <button type="button" class="btn-danger-solid" onclick="deleteGroup()">
+          <i class="bi bi-trash3"></i> Delete Group
+        </button>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn-ghost" data-bs-dismiss="modal">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn-accent-solid"
+            onclick="saveGroupAdmin()"
+          >
+            <i class="bi bi-check-lg"></i> Save
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<nav class="mobile-nav">
+  <button
+    class="mobile-nav-btn active"
+    id="nav-friends"
+    onclick="mobileView('friends')"
+  >
+    <i class="bi bi-people-fill"></i><span>Friends</span>
+  </button>
+  <button class="mobile-nav-btn" id="nav-chat" onclick="mobileView('chat')">
+    <i class="bi bi-chat-fill"></i><span>Chat</span>
+  </button>
+</nav>
+
+<script src="{{ url_for('static', filename='JS/dashboard.js')}}"></script>
+{% endblock %}

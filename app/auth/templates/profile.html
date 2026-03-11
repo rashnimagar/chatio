@@ -1,0 +1,40 @@
+{% extends "layout.html" %} {% block title %}Profile - Lumi{% endblock %} {%
+block main %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-8">
+      <div class="card shadow-sm">
+        <div class="card-body text-center">
+          <img
+            src="{{ url_for('static', filename='uploads/profile/' + (user.avatar_url or 'default-avatar.jpg')) }}"
+            class="rounded-circle mb-3"
+            width="120"
+            height="120"
+          />
+
+          <h3 class="fw-bold">{{ user.username }}</h3>
+          <p class="text-muted">{{ user.email }}</p>
+
+          {% if user.bio %}
+          <p class="mt-3">{{ user.bio }}</p>
+          {% endif %} {% if current_user.id == user.id %}
+          <a
+            href="{{ url_for('auth.edit_profile') }}"
+            class="btn btn-primary mt-3"
+          >
+            Edit Profile
+          </a>
+          {% endif %}
+          <hr />
+          <a
+            href="{{ url_for('main.dashboard') }}"
+            class="btn btn-primary shadow-sm"
+          >
+            Back to Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+/* Profile Avatar */
+.profile-avatar {
+  width: 140px;
+  height: 140px;
+}
+
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 4px solid #0d6efd;
+}
+
+/* Smooth Card Feel */
+.bg-white {
+  border-top-right-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+
+.bg-dark {
+  border-top-left-radius: 12px;
+  border-bottom-left-radius: 12px;
+}
+
+/* Form Improvements */
+.form-control:focus {
+  box-shadow: none;
+  border-color: #0d6efd;
+}
+
+/* Button polish */
+.btn-primary {
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(13, 110, 253, 0.3);
+}
+
+/* Responsive tweak */
+@media (max-width: 768px) {
+  .bg-dark,
+  .bg-white {
+    border-radius: 12px !important;
+  }
+}

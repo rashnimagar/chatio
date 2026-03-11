@@ -1,0 +1,63 @@
+{% extends "layout.html" %} {% block title %}Edit|Update Profile - Lumi{%
+endblock %} {% block main %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-8">
+      <div class="card shadow-sm">
+        <div class="card-body text-center">
+          <form
+            action="{{ url_for('auth.edit_profile') }}"
+            method="POST"
+            enctype="multipart/form-data"
+          >
+            {{ form.hidden_tag() }}
+
+            <div class="mb-3">
+              {{ form.username.label(class="form-label") }} {{
+              form.username(class="form-control") }}
+            </div>
+
+            <div class="mb-3">
+              {{ form.email.label(class="form-label") }} {{
+              form.email(class="form-control") }}
+            </div>
+
+            <div class="mb-3">
+              {{ form.bio.label(class="form-label") }} {{
+              form.bio(class="form-control") }}
+            </div>
+
+            <div class="mb-3">
+              {{ form.avatar.label(class="form-label") }} {{
+              form.avatar(class="form-control") }}
+            </div>
+
+            {% if user.avatar_url %}
+            <div class="mb-3">
+              <p>Current Profile Picture:</p>
+              <img
+                src="{{ url_for('static', filename='uploads/profile/' + user.avatar_url) }}"
+                width="120"
+                height="120"
+                class="rounded-circle"
+              />
+            </div>
+            {% endif %}
+
+            <button type="submit" class="btn btn-primary">
+              Update Profile
+            </button>
+          </form>
+          <hr />
+          <a
+            href="{{ url_for('main.dashboard') }}"
+            class="btn btn-primary shadow-sm"
+          >
+            Back to Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

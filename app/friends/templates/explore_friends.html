@@ -1,0 +1,174 @@
+{% extends "layout.html" %} {% block extra_css %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='dashboard.css') }}"
+/>
+{% endblock %} {% block title %}Explore Friends - Lumi{% endblock %} {% block
+main %}
+<div class="friends-dashboard d-flex flex-column h-100">
+  <!-- Page Header -->
+  <div class="d-flex justify-content-between align-items-center mb-3 px-2">
+    <h4 class="fw-semibold m-0">Friends Management</h4>
+
+    <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary shadow-sm">
+      Back to Dashboard
+    </a>
+  </div>
+
+  <!-- Three Column Layout -->
+  <div class="row flex-grow-1 g-3">
+    <!-- ================= LEFT COLUMN ================= -->
+    <div class="col-md-4 d-flex">
+      <div class="card shadow-sm w-100 d-flex flex-column">
+        <div class="card-header fw-semibold bg-light">All Users</div>
+
+        <div class="card-body p-0 flex-grow-1 overflow-auto">
+          {% if users %}
+          <ul class="list-group list-group-flush">
+            {% for user in users %}
+            <li
+              class="list-group-item d-flex align-items-center justify-content-between"
+            >
+              <div class="d-flex align-items-center">
+                <img
+                  src="{{ url_for('static', filename='uploads/profile/' + (user.avatar_url or 'default-avatar.jpg')) }}"
+                  class="rounded-circle me-3"
+                  width="45"
+                  height="45"
+                  style="object-fit: cover"
+                />
+                <span class="fw-medium">{{ user.username }}</span>
+              </div>
+
+              {% if user.id != current_user.id %}
+              <form
+                action="{{ url_for('friends.send_request', user_id=user.id) }}"
+                method="post"
+              >
+                {% if current_user.is_friend_with(user) %}
+                <button class="btn btn-sm btn-secondary" disabled>
+                  Friends
+                </button>
+                {% else %}
+                <button type="submit" class="btn btn-sm btn-outline-primary">
+                  Add
+                </button>
+                {% endif %}
+              </form>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <div
+            class="h-100 d-flex align-items-center justify-content-center text-muted"
+          >
+            No users available
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= CENTER COLUMN ================= -->
+    <div class="col-md-4 d-flex">
+      <div class="card shadow-sm w-100 d-flex flex-column">
+        <div class="card-header fw-semibold bg-light">Received Requests</div>
+
+        <div class="card-body p-0 flex-grow-1 overflow-auto">
+          {% if received_requests %}
+          <ul class="list-group list-group-flush">
+            {% for request in received_requests %}
+            <li
+              class="list-group-item d-flex justify-content-between align-items-center"
+            >
+              <div class="d-flex align-items-center">
+                <img
+                  src="{{ url_for('static', filename='uploads/profile/' + (request.sender.avatar_url or 'default-avatar.jpg')) }}"
+                  class="rounded-circle me-3"
+                  width="45"
+                  height="45"
+                  style="object-fit: cover"
+                />
+                <span class="fw-medium">{{ request.sender.username }}</span>
+              </div>
+
+              <div class="d-flex gap-2">
+                <form
+                  action="{{ url_for('friends.accept_request', request_id=request.id) }}"
+                  method="post"
+                >
+                  <button type="submit" class="btn btn-sm btn-success">
+                    Accept
+                  </button>
+                </form>
+                <form
+                  action="{{ url_for('friends.reject_request', request_id=request.id) }}"
+                  method="post"
+                >
+                  <button type="submit" class="btn btn-sm btn-outline-danger">
+                    Reject
+                  </button>
+                </form>
+              </div>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <div
+            class="h-100 d-flex align-items-center justify-content-center text-muted"
+          >
+            No pending requests
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= RIGHT COLUMN ================= -->
+    <div class="col-md-4 d-flex">
+      <div class="card shadow-sm w-100 d-flex flex-column">
+        <div class="card-header fw-semibold bg-light">Sent Requests</div>
+
+        <div class="card-body p-0 flex-grow-1 overflow-auto">
+          {% if sent_requests %}
+          <ul class="list-group list-group-flush">
+            {% for request in sent_requests %}
+            <li
+              class="list-group-item d-flex justify-content-between align-items-center"
+            >
+              <div class="d-flex align-items-center">
+                <img
+                  src="{{ url_for('static', filename='uploads/profile/' + (request.receiver.avatar_url or 'default-avatar.jpg')) }}"
+                  class="rounded-circle me-3"
+                  width="45"
+                  height="45"
+                  style="object-fit: cover"
+                />
+                <span class="fw-medium">{{ request.receiver.username }}</span>
+              </div>
+
+              <form
+                action="{{ url_for('friends.cancel_request', request_id=request.id) }}"
+                method="post"
+              >
+                <button type="submit" class="btn btn-sm btn-outline-danger">
+                  Cancel
+                </button>
+              </form>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <div
+            class="h-100 d-flex align-items-center justify-content-center text-muted"
+          >
+            No sent requests
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

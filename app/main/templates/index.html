@@ -1,0 +1,139 @@
+{% extends "layout.html" %} {% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='index.css') }}" />
+{% endblock %} {% block title %}Welcome to Lumi{% endblock %} {% block main %}
+<div class="container landing-container py-5">
+  <!-- Hero Section -->
+  <section class="hero text-center py-5">
+    <h1 class="display-1 fw-bold hero-title">Welcome to Lumi</h1>
+    <p class="lead text-secondary hero-subtitle">
+      A modern, sleek chat experience. Connect with friends, share messages, and
+      join group chats effortlessly.
+    </p>
+    <div class="mt-4">
+      <a
+        href="{{ url_for('auth.register') }}"
+        class="btn btn-primary btn-lg me-3"
+        >Get Started</a
+      >
+      <a
+        href="{{ url_for('auth.login') }}"
+        class="btn btn-outline-primary btn-lg"
+        >Login</a
+      >
+    </div>
+  </section>
+
+  <!-- Features Section -->
+  <section class="features py-5 mt-5">
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="feature-card p-4 rounded h-100 shadow-card bg-white">
+          <h3 class="text-primary">One-to-One Chats</h3>
+          <p class="text-secondary">
+            Send messages instantly to your friends with real-time updates and
+            online status indicators.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="feature-card p-4 rounded h-100 shadow-card bg-white">
+          <h3 class="text-primary">Group Conversations</h3>
+          <p class="text-secondary">
+            Create group chats, assign roles, and collaborate with multiple
+            friends at once.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="feature-card p-4 rounded h-100 shadow-card bg-white">
+          <h3 class="text-primary">Media & Files</h3>
+          <p class="text-secondary">
+            Share images, files, and media securely with your friends and
+            groups.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Preview Section -->
+  <section class="live-preview py-5 mt-5">
+    <h2 class="fw-bold mb-4 text-dark text-center">See Lumi in Action</h2>
+    <div class="row g-4">
+      <!-- Online Users -->
+      <div class="col-md-4">
+        <div class="online-users p-4 rounded shadow-card bg-white">
+          <h5 class="text-primary">Online Users</h5>
+          <ul class="list-unstyled mt-3" id="online-users">
+            <li>Arun <span class="status-dot text-success">●</span></li>
+            <li>Rashni <span class="status-dot text-success">●</span></li>
+            <li>Sristhi <span class="status-dot text-success">●</span></li>
+            <li>Babita <span class="status-dot text-success">●</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Chat Box -->
+      <div class="col-md-8">
+        <div class="chat-preview p-4 rounded shadow-card bg-white">
+          <div class="chat-header mb-3">
+            <strong class="text-dark">Demo Chat</strong>
+          </div>
+          <div
+            class="chat-messages mb-3 overflow-auto p-2 rounded"
+            id="chat-box"
+            style="height: 250px"
+          ></div>
+          <input
+            type="text"
+            class="form-control"
+            placeholder="Type a message..."
+            disabled
+          />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA Section -->
+  <section class="cta py-5 mt-5 rounded text-center">
+    <h2 class="fw-bold text-dark">Ready to chat with your friends?</h2>
+    <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg mt-3"
+      >Join Lumi Now</a
+    >
+  </section>
+</div>
+
+<!-- Scripts for live demo -->
+<script>
+  const chatBox = document.getElementById("chat-box");
+  const messages = [
+    { user: "Arun", text: "Hey, are you free to chat?" },
+    { user: "Rashni", text: "Yes! Anything to discuss Arun." },
+    { user: "Sristhi", text: "I'll join in 5 mins." },
+    { user: "Babita", text: "Hey everyone!" },
+    { user: "Arun", text: "Cool, let's start." },
+  ];
+
+  let msgIndex = 0;
+  function addMessage() {
+    if (msgIndex >= messages.length) msgIndex = 0;
+    const msg = messages[msgIndex];
+    const div = document.createElement("div");
+    div.classList.add("message", "mb-2");
+    div.innerHTML = `<strong>${msg.user}:</strong> ${msg.text}`;
+    chatBox.appendChild(div);
+    chatBox.scrollTop = chatBox.scrollHeight;
+    msgIndex++;
+  }
+
+  setInterval(addMessage, 2000);
+
+  const statusDots = document.querySelectorAll(".status-dot");
+  setInterval(() => {
+    statusDots.forEach((dot) => {
+      dot.style.opacity = dot.style.opacity == 0 ? 1 : 0.7;
+    });
+  }, 800);
+</script>
+{% endblock %}

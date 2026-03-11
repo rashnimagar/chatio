@@ -1,0 +1,53 @@
+{% extends "layout.html" %} {% block title %}Delete Account - Lumi{% endblock %}
+{% block main %}
+<div
+  class="container min-vh-100 d-flex align-items-center justify-content-center"
+>
+  <div class="row w-100">
+    <div class="col-12 col-md-6 offset-md-3">
+      <!-- Professional Card -->
+      <div class="card shadow-lg border-0 rounded-4">
+        <div class="card-body p-5">
+          <!-- Warning Header -->
+          <div class="text-center mb-4">
+            <h4 class="fw-bold text-danger">Delete Account</h4>
+            <p class="text-muted mb-0">
+              You are about to permanently delete the account:
+              <strong>{{ current_user.username }}</strong>.
+            </p>
+          </div>
+
+          <!-- Optional subtle warning alert -->
+          <div class="alert alert-danger text-center" role="alert">
+            This action cannot be undone!
+          </div>
+
+          <!-- Form -->
+          <form action="{{ url_for('auth.delete_account') }}" method="post">
+            {{ form.hidden_tag() }}
+
+            <!-- Password -->
+            <div class="mb-4 text-start">
+              <label for="password" class="form-label">Confirm Password</label>
+              {{ form.password(class="form-control", placeholder="Enter your
+              password") }} {% for error in form.password.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <!-- Buttons -->
+            <div class="d-flex justify-content-between">
+              {{ form.submit(class="btn btn-danger btn-lg fw-bold") }}
+              <a
+                href="{{ url_for('main.dashboard') }}"
+                class="btn btn-outline-secondary btn-lg"
+                >Cancel</a
+              >
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

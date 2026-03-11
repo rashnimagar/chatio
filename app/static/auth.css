@@ -1,0 +1,49 @@
+/* Branding Section */
+.bg-dark {
+  background-color: #1a1a1a !important;
+}
+.bg-dark h1 {
+  color: #0d6efd;
+}
+.bg-dark h3 {
+  color: #ffffff;
+}
+.bg-dark p,
+.bg-dark li {
+  color: #adb5bd;
+}
+
+/* Form Section */
+.bg-white {
+  background-color: #ffffff !important;
+}
+
+.login-link {
+  color: #0d6efd;
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+.login-link:hover {
+  color: #0a58ca;
+  text-decoration: underline;
+}
+
+/* Responsive adjustments */
+@media (max-width: 767px) {
+  .rounded-start,
+  .rounded-end {
+    border-radius: 0.5rem;
+  }
+}
+
+/* Form inputs */
+.form-control {
+  border-radius: 0.5rem;
+}
+
+/* Buttons */
+.btn-primary {
+  border-radius: 0.5rem;
+  padding: 0.6rem 1.2rem;
+  font-weight: 600;
+}

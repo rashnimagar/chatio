@@ -1,0 +1,20 @@
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.friends-dashboard {
+  flex: 1;
+  overflow: hidden;
+}
+
+.card-body {
+  overflow-y: auto;
+}
